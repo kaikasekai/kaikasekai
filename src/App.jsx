@@ -643,6 +643,7 @@ const handleSendFeedback = async () => {
 11: 97.6,
 12: 92.6,
 13: 94.3,
+14: 78.2,
 		
 // ... и так далее, можно подставить все id
 };
@@ -712,9 +713,9 @@ const handleSendFeedback = async () => {
                     tickFormatter={(d) => dayjs(d).format("MMM D")}
                   />
                   <YAxis
-                    domain={[60000, 100000]}
+                    domain={[40000, 90000]}
                     ticks={[
-                      70000, 80000, 90000, 100000
+                      50000, 60000, 70000, 80000, 90000
                     ]}
                     tickFormatter={(v) => v.toLocaleString()}
                       label={{
