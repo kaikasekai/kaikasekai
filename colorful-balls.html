@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Colorful Balls</title>
+<meta name="claude:search" content="Судоку с цветными шарами вместо цифр. Поле 9×9 графитового цвета, подсказки, отмена хода и метки на шарах. Color sudoku, ColorKu.">
+<style>
+:root{--bg:#e9eef0;--board:#383b40;--hole:#1f2124;--ink:#182a33;--card:#fff;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#13212a;--ink:#eaf1f3;--card:#223540;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#13212a;--ink:#eaf1f3;--card:#223540;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px}
+h1{margin:0;font-size:22px;font-weight:500;letter-spacing:.18em;text-transform:uppercase}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid #8a929a66;border-radius:3px;padding:8px 12px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--ink)}
+button:focus-visible{outline:3px solid #2f8fff;outline-offset:1px}
+#b{display:grid;gap:3px;width:min(100%,460px);aspect-ratio:1;background:var(--board);padding:4px;border-radius:2px}
+.c{padding:0;border:0;border-radius:2px;background:transparent;display:grid;place-items:center;aspect-ratio:1;min-width:0;min-height:0}
+.c>span{grid-area:1/1}
+.c.alt{background:#ffffff1c}.c.sel{background:#ffffff66}.c.bad{background:#e0243f99}
+.ball{width:80%;aspect-ratio:1;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;text-shadow:0 0 3px #000;background:radial-gradient(circle at 32% 28%,#fff5,transparent 38%),var(--k);box-shadow:inset -3px -4px 7px #0005,0 2px 3px #0005}
+.empty{width:48%;aspect-ratio:1;border-radius:50%;background:var(--hole);box-shadow:inset 0 2px 5px #0007}
+#p button{width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center}
+#q[aria-pressed=false],#z[aria-pressed=false]{text-decoration:line-through;opacity:.45}
+.row>button{min-width:44px;font-size:28px}
+.row button{background:none;border:0}
+#l[aria-pressed=true]{text-decoration:underline}
+#n{font-weight:700;font-size:18px}
+@media(hover:hover){.row>button:hover{background:#8b95a033}#p button:hover{transform:scale(1.12)}}
+#m{min-height:1.4em;margin:0}
+h1,#n,#t,#m{font-family:system-ui,sans-serif!important;font-weight:500!important;letter-spacing:.18em}
+#n,#t,#m{font-size:20px!important}
+.ball{font:700 18px system-ui,sans-serif;color:#2b2e33;text-shadow:none}
+</style></head><body>
+<h1>Colorful Balls</h1>
+<div id="b"></div>
+<div id="t" style="font:700 18px system-ui,sans-serif;font-variant-numeric:tabular-nums">00:00</div>
+<div class="row" id="p"></div>
+<div class="row"><button id="bk" aria-label="Undo" title="Undo">←</button><button id="fw" aria-label="Redo" title="Redo">→</button><button id="u" aria-label="Erase" title="Erase">⌫</button><button id="h" aria-label="Hint" title="Hint">?</button><button id="l" aria-label="Numbers" title="Numbers" aria-pressed="false">#</button><button id="q" aria-label="Sound" title="Sound" aria-pressed="true">♪</button><button id="z" aria-label="Music" title="Music" aria-pressed="true">♫</button><button id="n" aria-label="New game" title="New game">NEW</button></div>
+<p id="m" aria-live="polite"></p>
+<script>
+const COL=['hsl(0 80% 48%)','hsl(30 95% 52%)','hsl(60 92% 48%)','hsl(120 65% 38%)','hsl(210 95% 62%)','hsl(240 70% 48%)','hsl(270 70% 55%)','hsl(300 70% 45%)','hsl(330 95% 70%)'];
+const $=id=>document.getElementById(id);
+let N=9,bw=3,bh=3,g,sol,fix,sel=0,hist=[],redo=[],marks=false;
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function ok(a,i,v){const r=i/N|0,c=i%N;for(let j=0;j<N*N;j++){if(j==i||a[j]!=v)continue;const y=j/N|0,x=j%N;if(y==r||x==c||((y/bh|0)==(r/bh|0)&&(x/bw|0)==(c/bw|0)))return false}return true}
+function solve(a,limit,rnd){let best=-1,opts;for(let i=0;i<N*N;i++){if(a[i])continue;const o=[];for(let v=1;v<=N;v++)if(ok(a,i,v))o.push(v);if(best<0||o.length<opts.length){best=i;opts=o}if(o.length<2)break}
+if(best<0){if(rnd)sol=a.slice();return 1}let n=0;for(const v of rnd?mix(opts):opts){a[best]=v;n+=solve(a,limit-n,rnd);a[best]=0;if(n>=limit)break}return n}
+function fresh(){g=Array(N*N).fill(0);solve(g.slice(),1,true);g=sol.slice();let left=N*N;const min={4:6,6:14,9:34}[N];
+for(const i of mix([...Array(N*N).keys()])){if(left<=min)break;const v=g[i];g[i]=0;if(solve(g.slice(),2)>1)g[i]=v;else left--}
+fix=g.map(v=>!!v);hist=[];redo=[];sel=g.indexOf(0);draw()}
+const ball=v=>`<span class="ball" style="--k:${COL[v-1]}">${marks?v:''}</span>`;
+function draw(){$('b').style.gridTemplate=`repeat(${N},1fr)/repeat(${N},1fr)`;$('b').innerHTML='';
+g.forEach((v,i)=>{const e=document.createElement('button'),r=i/N|0,c=i%N;e.className='c'+(fix[i]?' fix':'')+(((r/bh|0)+(c/bw|0))%2?' alt':'')+(i==sel?' sel':'')+(v&&!ok(g,i,v)?' bad':'')+((c+1)%bw==0&&c<N-1?' r':'')+((r+1)%bh==0&&r<N-1?' d':'');
+e.setAttribute('aria-label',`row ${r+1}, column ${c+1}, ${v?'color '+v:'empty'}`);e.innerHTML=v?ball(v):'<span class="empty"></span>';e.onclick=()=>{sel=i;draw()};$('b').append(e)});
+$('p').innerHTML='';for(let v=1;v<=N;v++){const e=document.createElement('button');e.setAttribute('aria-label',v?'color '+v:'erase');e.title=v?'':'Erase';e.innerHTML=v?ball(v):'⌫';e.onclick=()=>put(v);$('p').append(e)}
+const win=g.every((v,i)=>v&&ok(g,i,v));if(win&&!done){stop=Date.now();boom()}done=win;$('m').textContent=win?'WIN '+clock():''}
+let t0=Date.now(),stop=0,mute=false,ac;
+function clock(){const s=((stop||Date.now())-t0)/1000|0;return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+setInterval(()=>$('t').textContent=clock(),250);
+function tone(f,to,dur,vol){if(mute)return;try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+dur);a.gain.setValueAtTime(.001,n);a.gain.exponentialRampToValueAtTime(vol,n+.01);a.gain.exponentialRampToValueAtTime(.001,n+dur);o.connect(a).connect(ac.destination);o.start(n);o.stop(n+dur)}catch(e){}}
+let done=false;
+function boom(){sel=-1;[...$('b').children].forEach((c,i)=>{c.classList.remove('sel');const ball=c.firstChild,k=COL[g[i]-1],delay=400+Math.hypot((i/9|0)-4,i%9-4)*170+Math.random()*150;
+ball.animate([{transform:'scale(1)'},{transform:'scale(.8)',offset:.4},{transform:'scale(1.35)',offset:.85},{transform:'scale(0)',opacity:0}],{duration:320,delay,fill:'forwards'});
+setTimeout(()=>{if(!c.isConnected)return;const p=220+Math.random()*260;tone(p,p*2.8,.11,.07);c.insertAdjacentHTML('afterbegin','<span class="empty"></span>');const r=c.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+for(let j=0;j<11;j++){const d=document.createElement('i'),s=j?4+Math.random()*9:r.width,a=Math.random()*6.283,f=j?25+Math.random()*60:0,dx=Math.cos(a)*f,dy=Math.sin(a)*f;
+d.style.cssText=`position:fixed;pointer-events:none;z-index:9;border-radius:50%;width:${s}px;height:${s}px;left:${x-s/2}px;top:${y-s/2}px;`+(j?`background:${k}`:`border:3px solid ${k}`);document.body.append(d);
+d.animate(j?[{transform:'none',opacity:1},{transform:`translate(${dx}px,${dy}px)`,opacity:1,offset:.6},{transform:`translate(${dx*1.2}px,${dy+45}px) scale(.2)`,opacity:0}]:[{transform:'scale(.4)',opacity:1},{transform:'scale(2.2)',opacity:0}],{duration:j?600+Math.random()*400:420,easing:'cubic-bezier(.2,.7,.4,1)',fill:'forwards'}).onfinish=()=>d.remove()}},delay+270)})}
+function put(v){if(sel<0||fix[sel])return;if(g[sel]==v)v=0;if(v==g[sel])return;hist.push([sel,g[sel],v]);redo=[];g[sel]=v;const f=v?392*2**((v-1)/12):196;tone(f,f,.18,.12);draw()}
+$('u').onclick=()=>put(0);
+$('bk').onclick=()=>{const x=hist.pop();if(x){redo.push(x);sel=x[0];g[sel]=x[1];draw()}};
+$('fw').onclick=()=>{const x=redo.pop();if(x){hist.push(x);sel=x[0];g[sel]=x[2];draw()}};
+$('h').onclick=()=>{let i=sel>=0&&!fix[sel]&&g[sel]!=sol[sel]?sel:g.findIndex((v,j)=>v!=sol[j]);if(i>=0){sel=i;put(sol[i])}};
+$('l').onclick=()=>{marks=!marks;$('l').setAttribute('aria-pressed',marks);draw()};
+$('n').onclick=()=>{t0=Date.now();stop=0;$('t').textContent='00:00';fresh()};
+$('q').onclick=()=>{mute=!mute;$('q').setAttribute('aria-pressed',!mute)};
+let music=true,mg,beat=0;
+function note(f,len,vol,att){const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime;o.frequency.value=f;a.gain.setValueAtTime(0,n);a.gain.linearRampToValueAtTime(vol,n+att);a.gain.exponentialRampToValueAtTime(.0001,n+len);o.connect(a).connect(mg);o.start(n);o.stop(n+len)}
+function step(){if(!music||document.hidden)return;const i=beat%8,k=(beat/8|0)%4,r=[261.63,196,220,174.61][k],third=k==2?1.189:1.26;
+if(i==0)[r,r*third,r*1.498].forEach(f=>note(f,2.6,.018,.25));
+if(i==0||i==4)note(r/2,.9,.06,.02);
+note([r,r*third,r*1.498,r*2][[0,1,2,3,2,1,2,1][i]]*2,.5,.02,.01);
+if(i%2==0&&Math.random()<.7){const s=[523.25,587.33,659.25,783.99,880,1046.5];note(s[Math.random()*s.length|0],.9,.035,.01)}beat++}
+function start(){try{ac=ac||new AudioContext();ac.resume();if(!mg){mg=ac.createGain();mg.connect(ac.destination);step();setInterval(step,300)}}catch(e){}}
+addEventListener('pointerdown',start);addEventListener('keydown',start);
+$('z').onclick=()=>{music=!music;$('z').setAttribute('aria-pressed',music);start();if(mg)mg.gain.setTargetAtTime(music?1:0,ac.currentTime,.2)};
+onkeydown=e=>{const v=+e.key;if(v>=1&&v<=N)put(v);if(e.key=='Backspace'||e.key=='0')put(0)};
+fresh();
+</script></body></html>
